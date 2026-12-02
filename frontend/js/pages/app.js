@@ -233,6 +233,10 @@ function start(user) {
   // ----------------------------------------------------------------------------------
 
   const receiptTimers = new Map();
+  function sendReceipt(event, peerId) {
+    if (!realtime.connected) return; // re-sent on (re)connect
+    realtime.emitWithAck(event, { peerId }).catch(() => {});
+  }
   function emitReceipt(event, peerId) {
     const key = `${event}:${peerId}`;
     clearTimeout(receiptTimers.get(key));
@@ -240,10 +244,21 @@ function start(user) {
       key,
       window.setTimeout(() => {
         receiptTimers.delete(key);
-        if (!realtime.connected) return; // re-sent on (re)connect
-        realtime.emitWithAck(event, { peerId }).catch(() => {});
+        sendReceipt(event, peerId);
       }, RECEIPT_DEBOUNCE_MS),
     );
+  }
+  /**
+   * Send a pending read receipt now, when leaving its chat. The server stamps reads with its own
+   * clock, so a receipt still waiting out the debounce would also mark messages that arrive after
+   * the user left as read.
+   */
+  function flushReadReceipt(peerId) {
+    const key = `conversation:read:${peerId}`;
+    if (!receiptTimers.has(key)) return;
+    clearTimeout(receiptTimers.get(key));
+    receiptTimers.delete(key);
+    sendReceipt('conversation:read', peerId);
   }
 
   /** Mark the open conversation as read (only when the user can actually see it). */
@@ -317,6 +332,7 @@ function start(user) {
       focusComposer();
       return;
     }
+    if (state.activePeerId) flushReadReceipt(state.activePeerId);
     store.dispatch({ type: 'chat/opened', peerId });
     if (mobileQuery.matches && !history.state?.gemchatChat) {
       history.pushState({ gemchatChat: true }, '');
@@ -330,6 +346,7 @@ function start(user) {
   function closeChat() {
     chatView.stopTyping();
     const peerId = store.getState().activePeerId;
+    if (peerId) flushReadReceipt(peerId);
     store.dispatch({ type: 'chat/closed' });
     // Return focus to the contact we came from.
     if (peerId) {
