@@ -1,26 +1,12 @@
 rules_version = '2';
+
+// All reads and writes go through the GemChat backend, which uses the Firebase Admin SDK
+// (Admin SDK access bypasses these rules). Browsers never talk to Firestore directly,
+// so direct client access is denied entirely.
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Users can read and write their own user document
-    match /users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
-    }
-    
-    // Users can read and write their contacts
-    match /users/{userId}/contacts/{contactId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
-    }
-    
-    // Chat access rules
-    match /chats/{chatId} {
-      allow read, write: if request.auth != null && 
-        request.auth.uid in resource.data.participants;
-    }
-    
-    // Messages within chats
-    match /chats/{chatId}/messages/{messageId} {
-      allow read, write: if request.auth != null && 
-        request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }
