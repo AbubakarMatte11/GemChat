@@ -64,6 +64,15 @@ production messengers. For a message authored by me in a conversation with peer 
 - `delivered` if `message.createdAt <= deliveredAt[P]`
 - `sent` otherwise (and `pending` / `failed` client-side before the server acknowledges)
 
+The server stamps `readAt` / `deliveredAt` with its own clock when it receives
+`conversation:read` / `conversation:delivered`. Clients debounce these events (250 ms) but send a
+pending read receipt immediately when the user leaves the chat, so messages arriving after that
+are not marked read.
+
+When a chat with unread messages is opened, the client shows an "N unread messages" divider
+before the first of them (counted back from the newest message at that moment, loading older
+pages if needed) and scrolls to it; it goes away when the user replies or leaves the chat.
+
 ## REST API
 
 Base URL: `API_BASE_URL`. Every `/api/*` route requires `Authorization: Bearer <Firebase ID token>`.

@@ -92,6 +92,40 @@ test.describe('messaging between two people', () => {
     await expect(contact(alice, 'bob').getByTestId('contact-preview')).toContainText('Hey Alice');
   });
 
+  test('opening a chat shows an "N unread messages" divider until you reply', async ({ pages }) => {
+    const alice = await pages.as(USERS.alice);
+    const bob = await pages.as(USERS.bob);
+    await gotoApp(alice);
+    await gotoApp(bob);
+    await openChat(bob, 'alice');
+    await send(bob, 'first');
+    await openChat(alice, 'bob');
+    await expect(theirs(alice)).toHaveCount(1);
+    await expect(alice.getByTestId('unread-separator')).toHaveText('1 unread message');
+
+    // Alice moves to another chat; three messages arrive from Bob.
+    await openChat(alice, 'carol');
+    for (const text of ['one', 'two', 'three']) await send(bob, text);
+    await expect(contact(alice, 'bob').getByTestId('unread-badge')).toHaveText('3');
+
+    await openChat(alice, 'bob');
+    const divider = alice.getByTestId('unread-separator');
+    await expect(divider).toHaveText('3 unread messages');
+    const next = divider.locator('xpath=following-sibling::*[1]');
+    await expect(next.getByTestId('message-text')).toHaveText('one');
+    await expect(contact(alice, 'bob').getByTestId('unread-badge')).toHaveCount(0);
+
+    // A message arriving while the chat is open does not move or recount the divider.
+    await send(bob, 'four');
+    await expect(theirs(alice)).toHaveCount(5);
+    await expect(divider).toHaveText('3 unread messages');
+    await expect(next.getByTestId('message-text')).toHaveText('one');
+
+    // Replying clears it.
+    await send(alice, 'reply');
+    await expect(divider).toHaveCount(0);
+  });
+
   test('messages sent while the peer is offline are delivered when they connect', async ({
     pages,
   }) => {

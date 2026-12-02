@@ -87,10 +87,10 @@ test.describe('long conversations', () => {
   test('loads the newest page first and older messages on scroll', async ({ pages, baseURL }) => {
     test.setTimeout(90_000);
     await seedMessages(baseURL, USERS.bob, 'alice', 65);
-    const page = await pages.as(USERS.alice);
+    // The sender's view: nothing unread, so the chat opens at the bottom.
+    const page = await pages.as(USERS.bob);
     await gotoApp(page);
-    await expect(contact(page, 'bob').getByTestId('unread-badge')).toHaveText('65');
-    await openChat(page, 'bob');
+    await openChat(page, 'alice');
 
     const texts = () =>
       page.getByTestId('message-text').evaluateAll((els) => els.map((e) => e.textContent));
@@ -105,6 +105,24 @@ test.describe('long conversations', () => {
     // The previously first message is still near the viewport (scroll position preserved).
     const top = await list.evaluate((el) => el.scrollTop);
     expect(top).toBeGreaterThan(0);
+  });
+
+  test('65 unread: the divider lands on the first unread message across pages', async ({
+    pages,
+    baseURL,
+  }) => {
+    test.setTimeout(90_000);
+    await seedMessages(baseURL, USERS.bob, 'alice', 65);
+    const page = await pages.as(USERS.alice);
+    await gotoApp(page);
+    await expect(contact(page, 'bob').getByTestId('unread-badge')).toHaveText('65');
+    await openChat(page, 'bob');
+    const divider = page.getByTestId('unread-separator');
+    await expect(divider).toHaveText('65 unread messages');
+    // Opening at the divider (top of the first page) pulls in the older page.
+    await expect(page.getByTestId('message')).toHaveCount(65);
+    const next = divider.locator('xpath=following-sibling::*[1]');
+    await expect(next.getByTestId('message-text')).toHaveText('seed 1');
   });
 
   test('new messages while scrolled up show a jump-to-bottom button', async ({

@@ -3,6 +3,7 @@
 Real-time one-to-one messaging with a built-in Gemini assistant, **Buddy**.
 
 - 💬 Real-time chat over WebSockets, with sent / delivered / read receipts and typing indicators
+- 📍 Opening a chat jumps to an "N unread messages" divider
 - 🤖 Chat with Buddy directly, or start any message with `@buddy` to ask it inside a conversation
 - 🟢 Live presence and "last seen"
 - 🔐 Google sign-in; every request and socket connection is authenticated server-side

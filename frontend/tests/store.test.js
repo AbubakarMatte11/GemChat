@@ -359,6 +359,29 @@ describe('review fixes', () => {
     assert.equal(s.conversations.bob.unreadCount, 3, 'hidden tab keeps the server count');
   });
 
+  test('chat/opened remembers the unread count before the chat is marked read', () => {
+    let s = run(...base());
+    for (let i = 0; i < 3; i += 1) {
+      s = reducer(s, {
+        type: 'message/added',
+        peerId: 'bob',
+        message: message(),
+        countUnread: true,
+      });
+    }
+    s = reducer(s, { type: 'chat/opened', peerId: 'bob' });
+    assert.equal(s.unreadOnOpen, 3);
+    s = reducer(s, { type: 'conversation/markedRead', peerId: 'bob' });
+    assert.equal(s.conversations.bob.unreadCount, 0);
+    assert.equal(s.unreadOnOpen, 3, 'kept for the divider while the chat stays open');
+    s = reducer(s, { type: 'chat/opened', peerId: 'carol' });
+    assert.equal(s.unreadOnOpen, 0);
+    s = reducer(s, { type: 'chat/opened', peerId: 'bob' });
+    assert.equal(s.unreadOnOpen, 0, 'already read');
+    s = reducer(s, { type: 'chat/closed' });
+    assert.equal(s.unreadOnOpen, 0);
+  });
+
   test('unread total ignores conversations with unknown peers but counts Buddy', () => {
     let s = run(...base());
     const ghost = message({ conversationId: 'alice_ghost', authorId: 'ghost' });
