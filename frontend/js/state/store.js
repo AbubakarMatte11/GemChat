@@ -8,6 +8,8 @@
  *   conversations   { [peerId]: { id, peerId, lastMessage, updatedAt, unreadCount, peerReadAt, peerDeliveredAt } }
  *   messages        { [peerId]: { items, hasMore, status, loadingOlder, olderError, stale } }
  *   activePeerId    string | null
+ *   unreadOnOpen    unread count of the active conversation when it was opened (the
+ *                   "N unread messages" divider; captured before opening marks it read)
  *   typing          { [peerId]: { [userId]: true } }
  *   connection      'connecting' | 'connected' | 'reconnecting' | 'offline'
  *   search          string
@@ -32,6 +34,7 @@ export function createInitialState() {
     conversations: {},
     messages: {},
     activePeerId: null,
+    unreadOnOpen: 0,
     typing: {},
     connection: 'connecting',
     search: '',
@@ -305,11 +308,15 @@ export function reducer(state, action) {
 
     case 'chat/opened':
       if (state.activePeerId === action.peerId) return state;
-      return { ...state, activePeerId: action.peerId };
+      return {
+        ...state,
+        activePeerId: action.peerId,
+        unreadOnOpen: state.conversations[action.peerId]?.unreadCount || 0,
+      };
 
     case 'chat/closed':
       if (state.activePeerId === null) return state;
-      return { ...state, activePeerId: null };
+      return { ...state, activePeerId: null, unreadOnOpen: 0 };
 
     case 'typing/changed': {
       const { peerId, userId, isTyping } = action;

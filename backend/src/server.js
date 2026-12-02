@@ -18,13 +18,14 @@ const { createServices } = require('./services');
  * @property {{ increment(n: number): unknown }} FieldValue
  * @property {{ fromMillis(ms: number): unknown }} Timestamp
  * @property {{
- *   verifyIdToken(token: string): Promise<{ uid: string, name?: string | null, email?: string | null, picture?: string | null, exp?: number | null }>,
+ *   verifyIdToken(token: string, options?: { checkRevoked?: boolean }): Promise<{ uid: string, name?: string | null, email?: string | null, picture?: string | null, exp?: number | null }>,
  *   listUsers(maxResults: number, pageToken?: string): Promise<{ users: Array<{ uid: string, displayName?: string, email?: string, photoURL?: string, disabled?: boolean }>, pageToken?: string }>,
  *   getUser(uid: string): Promise<{ uid: string, disabled?: boolean } | null>,
  * }} auth verifyIdToken must throw AppError('unauthorized') for invalid tokens and
  *   AppError('unavailable') when verification itself failed (any other error is treated as
- *   unavailable too); `exp` is the token expiry in epoch seconds. getUser resolves null for
- *   unknown users.
+ *   unavailable too); `exp` is the token expiry in epoch seconds. With `checkRevoked` it also
+ *   throws AppError('unauthorized') for disabled users and revoked sessions. getUser resolves
+ *   null for unknown users.
  * @property {{ generate(req: { systemInstruction: string, contents: Array<{ role: string, parts: Array<{ text: string }> }>, signal?: AbortSignal }): Promise<string> }} ai
  * @property {{
  *   http?: { limit: number, windowMs: number },
@@ -38,6 +39,7 @@ const { createServices } = require('./services');
  *   maxSocketsPerUser?: number,
  *   presenceGraceMs?: number,
  *   connectWorkWindowMs?: number,
+ *   revocationCheckMs?: number,
  * }} [limits] overrides for rate limits/timeouts (tests, mock server)
  */
 

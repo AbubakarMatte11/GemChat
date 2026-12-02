@@ -12,18 +12,20 @@ const MAX_TOKEN_LENGTH = 8192;
  * refresh its token); `unavailable` when verification itself failed (e.g. Google's signing keys
  * could not be fetched) — retryable, the client must NOT sign the user out.
  *
- * @param {{ verifyIdToken(token: string): Promise<{ uid: string, name?: unknown, email?: unknown, picture?: unknown, exp?: unknown }> }} auth
+ * @param {{ verifyIdToken(token: string, options?: { checkRevoked?: boolean }): Promise<{ uid: string, name?: unknown, email?: unknown, picture?: unknown, exp?: unknown }> }} auth
  * @param {unknown} token
+ * @param {{ checkRevoked?: boolean }} [options] checkRevoked: also reject tokens of users who
+ *   were disabled or whose sessions were revoked (costs one Auth API call)
  * @returns {Promise<{ user: { uid: string, name: string, email: string | null, picture: string | null }, exp: number | null }>}
  *   exp: token expiry in epoch seconds, when known
  */
-async function authenticate(auth, token) {
+async function authenticate(auth, token, { checkRevoked = false } = {}) {
   if (typeof token !== 'string' || token.length === 0 || token.length > MAX_TOKEN_LENGTH) {
     throw unauthorized('Missing or invalid token');
   }
   let claims;
   try {
-    claims = await auth.verifyIdToken(token);
+    claims = await auth.verifyIdToken(token, { checkRevoked });
   } catch (err) {
     if (err instanceof AppError) throw err;
     throw unavailable('Could not verify the token, please retry');

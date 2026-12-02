@@ -3,6 +3,7 @@
 Real-time one-to-one messaging with a built-in Gemini assistant, **Buddy**.
 
 - 💬 Real-time chat over WebSockets, with sent / delivered / read receipts and typing indicators
+- 📍 Opening a chat jumps to an "N unread messages" divider
 - 🤖 Chat with Buddy directly, or start any message with `@buddy` to ask it inside a conversation
 - 🟢 Live presence and "last seen"
 - 🔐 Google sign-in; every request and socket connection is authenticated server-side
@@ -59,39 +60,52 @@ The mock server listens on `127.0.0.1` only (override with `HOST`).
 
 ### Backend environment variables
 
-| Variable                         | Required | Description                                                          |
-| -------------------------------- | -------- | -------------------------------------------------------------------- |
-| `PORT`                           | no       | HTTP port (default `3001`)                                           |
-| `NODE_ENV`                       | no       | `production` in deployed environments                                |
-| `CORS_ORIGINS`                   | yes\*    | Comma-separated list of allowed frontend origins                     |
-| `FIREBASE_PROJECT_ID`            | yes†     | Service account project id                                           |
-| `FIREBASE_CLIENT_EMAIL`          | yes†     | Service account client email                                         |
-| `FIREBASE_PRIVATE_KEY`           | yes†     | Service account private key (`\n` escapes are supported)             |
-| `GOOGLE_APPLICATION_CREDENTIALS` | †        | Path to a service account JSON file, instead of the three vars above |
-| `GEMINI_API_KEY`                 | yes      | Gemini API key                                                       |
-| `GEMINI_MODEL`                   | no       | Gemini model id (default `gemini-3.5-flash-lite`)                    |
-| `LOG_LEVEL`                      | no       | `fatal`, `error`, `warn`, `info` (default), `debug`, `trace`         |
+| Variable                         | Required | Description                                                               |
+| -------------------------------- | -------- | ------------------------------------------------------------------------- |
+| `PORT`                           | no       | HTTP port (default `3001`)                                                |
+| `NODE_ENV`                       | no       | `production` in deployed environments                                     |
+| `CORS_ORIGINS`                   | yes\*    | Comma-separated list of allowed frontend origins                          |
+| `FIREBASE_PROJECT_ID`            | yes†     | Service account project id                                                |
+| `FIREBASE_CLIENT_EMAIL`          | yes†     | Service account client email                                              |
+| `FIREBASE_PRIVATE_KEY`           | yes†     | Service account private key (`\n` escapes are supported)                  |
+| `GOOGLE_APPLICATION_CREDENTIALS` | †        | Path to a service account JSON file, instead of the three vars above      |
+| `GEMINI_API_KEY`                 | yes      | Gemini API key                                                            |
+| `GEMINI_MODEL`                   | no       | Gemini model id (default `gemini-3.5-flash-lite`)                         |
+| `LOG_LEVEL`                      | no       | `fatal`, `error`, `warn`, `info` (default), `debug`, `trace`              |
+| `TOKEN_REVOCATION_CHECK_MINUTES` | no       | How often open sockets re-check for revoked sessions (default 5, 0 = off) |
 
 \* Required in production. † Provide either the three `FIREBASE_*` variables or
 `GOOGLE_APPLICATION_CREDENTIALS`.
 
 ## Deployment
 
-- **Backend** (e.g. Render): root directory `backend`, build `npm ci --omit=dev`, start
+- **Backend** (Render): root directory `backend`, build `npm ci --omit=dev`, start
   `npm start`, health check path `/health`. Set the environment variables above, including
-  **`NODE_ENV=production`** (Render does not set it; without it localhost origins are allowed and
-  the proxy is not trusted for rate limiting) and `CORS_ORIGINS=https://<your-hosting-domain>`.
-  The server keeps presence and rate limits in memory, so run a single instance (scaling out
-  would need the Socket.IO Redis adapter).
-- **Frontend** (Firebase Hosting): `firebase deploy --only hosting` from the repository root.
-  `firebase.json` serves `frontend/` and adds security headers.
+  **`NODE_ENV=production`** (Render does not set it; without it the server refuses to start) and
+  `CORS_ORIGINS=https://<your-hosting-domain>` (both `https://<project>.web.app` and
+  `https://<project>.firebaseapp.com` if users may open either). If a new deploy fails its health
+  check, Render keeps serving the previous version, so check the deploy log when `/health`
+  returns 404. The server keeps presence and rate limits in memory, so run exactly one instance
+  (Scaling: manual, 1 instance, no autoscaling); scaling out would need the Socket.IO Redis
+  adapter.
+- **Frontend and security rules** (Firebase Hosting): `.firebaserc` selects the project, so from
+  the repository root run `firebase deploy --only hosting,firestore:rules,storage`.
+  `firebase.json` serves `frontend/` and adds security headers. `apiBaseUrl` in
+  `frontend/js/config.js` must point at the backend.
+- **Security rules** deny all direct browser access to Firestore and Storage, because the browser
+  only uses Firebase for sign-in and all data flows through the backend (Admin SDK access is not
+  affected). Rules apply to the whole Firebase project: any other app using the same project from
+  a browser stops working once they are deployed.
 - **Sign-in domain**: sign-in uses a popup and falls back to a redirect only when popups are
   blocked. For the redirect fallback to work in browsers that partition third-party storage
-  (Safari, recent Chrome), set `authDomain` in `frontend/js/config.js` to the domain that serves
-  the app (Firebase Hosting serves `/__/auth/` itself) and add it to Auth's authorised domains.
-- **Security rules**: `firebase deploy --only firestore:rules,storage`. The rules deny all direct
-  client access because the browser only uses Firebase for sign-in; all data flows through the
-  backend.
+  (Safari, recent Chrome), `authDomain` must be the domain that serves the app. Firebase Hosting
+  serves `/__/auth/` itself, so `<project>.firebaseapp.com` (the default `authDomain`) works as
+  is. To serve from `<project>.web.app` or a custom domain instead, first add
+  `https://<that-domain>/__/auth/handler` to the OAuth client's authorised redirect URIs (Google
+  Cloud console → APIs & Services → Credentials → the "Web client (auto created by Google
+  Service)") and the domain to Firebase Auth's authorised domains, then set `authDomain` to it.
+  Changing `authDomain` without the redirect URI breaks every Google sign-in with
+  `redirect_uri_mismatch`.
 
 ## Known limitations
 

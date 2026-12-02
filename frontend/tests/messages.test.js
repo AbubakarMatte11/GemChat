@@ -6,12 +6,14 @@ import {
   buildTimeline,
   computeStatus,
   conversationIdFor,
+  findFirstUnread,
   mentionsBuddy,
   messageKey,
   normaliseOutgoingText,
   peerIdFromConversationId,
   replaceWithNewestPage,
   sameClientMessage,
+  unreadLabel,
   upsertMessage,
 } from '../js/state/messages.js';
 
@@ -231,6 +233,92 @@ describe('buildTimeline', () => {
 
   test('empty list', () => {
     assert.deepEqual(buildTimeline([], opts), []);
+  });
+
+  test('puts the unread divider before the first unread message and splits the group there', () => {
+    const t0 = at('2026-03-12T10:00:00Z');
+    const items = [
+      msg({ createdAt: t0, authorId: PEER }),
+      msg({ createdAt: t0 + 1000, authorId: PEER }),
+      msg({ createdAt: t0 + 2000, authorId: PEER }),
+    ];
+    const tl = buildTimeline(items, { ...opts, unread: { key: messageKey(items[1]), count: 2 } });
+    assert.deepEqual(
+      tl.map((t) => t.kind),
+      ['date', 'message', 'unread', 'message', 'message'],
+    );
+    const divider = tl[2];
+    assert.equal(divider.key, 'unread');
+    assert.equal(divider.label, '2 unread messages');
+    const msgs = tl.filter((t) => t.kind === 'message');
+    assert.deepEqual(
+      msgs.map((t) => [t.groupStart, t.groupEnd]),
+      [
+        [true, true],
+        [true, false],
+        [false, true],
+      ],
+    );
+  });
+
+  test('after a date separator, and not at all without a matching key', () => {
+    const items = [msg({ createdAt: at('2026-03-12T10:00:00Z'), authorId: PEER })];
+    const first = buildTimeline(items, {
+      ...opts,
+      unread: { key: messageKey(items[0]), count: 1 },
+    });
+    assert.deepEqual(
+      first.map((t) => t.kind),
+      ['date', 'unread', 'message'],
+    );
+    const none = buildTimeline(items, { ...opts, unread: { key: 'i:gone', count: 1 } });
+    assert.equal(
+      none.some((t) => t.kind === 'unread'),
+      false,
+    );
+  });
+});
+
+describe('unread divider helpers', () => {
+  const t0 = 1000;
+  const mine = (n) => msg({ createdAt: t0 + n, authorId: ME });
+  const peers = (n) => msg({ createdAt: t0 + n, authorId: PEER });
+  const ai = (n) => msg({ createdAt: t0 + n, authorId: BUDDY_ID, type: 'ai' });
+
+  test('findFirstUnread counts back over messages not written by me', () => {
+    const items = [peers(1), mine(2), peers(3), ai(4), mine(5), peers(6)];
+    const at = (i) => ({ key: messageKey(items[i]), complete: true });
+    assert.deepEqual(findFirstUnread(items, ME, 1), at(5));
+    assert.deepEqual(findFirstUnread(items, ME, 2), at(3));
+    assert.deepEqual(findFirstUnread(items, ME, 3), at(2));
+  });
+
+  test('counts back from endKey, so messages that arrived later are not counted', () => {
+    const items = [peers(1), peers(2), peers(3), peers(4)];
+    assert.deepEqual(findFirstUnread(items, ME, 2, messageKey(items[2])), {
+      key: messageKey(items[1]),
+      complete: true,
+    });
+    assert.equal(findFirstUnread(items, ME, 2, 'i:not-loaded'), null);
+  });
+
+  test('more unread than loaded → the earliest loaded incoming message, incomplete', () => {
+    const items = [mine(1), peers(2), peers(3)];
+    assert.deepEqual(findFirstUnread(items, ME, 50), {
+      key: messageKey(items[1]),
+      complete: false,
+    });
+  });
+
+  test('nothing unread, or nothing incoming → null', () => {
+    assert.equal(findFirstUnread([peers(1)], ME, 0), null);
+    assert.equal(findFirstUnread([mine(1)], ME, 3), null);
+    assert.equal(findFirstUnread([], ME, 3), null);
+  });
+
+  test('unreadLabel', () => {
+    assert.equal(unreadLabel(1), '1 unread message');
+    assert.equal(unreadLabel(7), '7 unread messages');
   });
 });
 

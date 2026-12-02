@@ -5,7 +5,7 @@ import { formatFullDateTime, formatPresence, formatTime, truncate } from './form
 import { linkify, parseMarkdownCached, toDom, toPlainText } from './markdown.js';
 import { statusIcon, statusLabel } from './sidebar.js';
 import { createComposer } from './composer.js';
-import { BUDDY_ID, buildTimeline } from '../state/messages.js';
+import { BUDDY_ID, buildTimeline, findFirstUnread, messageKey } from '../state/messages.js';
 import { selectTypingUsers } from '../state/store.js';
 
 const NEAR_BOTTOM_PX = 120;
@@ -58,8 +58,10 @@ export function createChatView({ root, store, actions }) {
     root: /** @type {HTMLElement} */ (panel.querySelector('.composer')),
     onSend: (peerId, text) => {
       actions.send(peerId, text);
-      // Always follow my own message.
+      // Always follow my own message; replying means the unread messages were seen.
       pendingScrollToBottom = 'smooth';
+      unreadMarker = null;
+      unreadPending = 0;
     },
     onTyping: actions.typing,
   });
@@ -79,6 +81,12 @@ export function createChatView({ root, store, actions }) {
   let pendingScrollToBottom = false;
   let headerSig = '';
   let stateSig = '';
+  /** unread count captured when the chat was opened; 0 once the divider's place is final */
+  let unreadPending = 0;
+  /** @type {string | null} newest message when the history loaded: unread is counted from it */
+  let unreadEndKey = null;
+  /** @type {{ key: string, count: number } | null} the "N unread messages" divider */
+  let unreadMarker = null;
 
   // ---------------------------------------------------------------------------------
   // Scrolling
@@ -256,6 +264,14 @@ export function createChatView({ root, store, actions }) {
     );
   }
 
+  function createUnreadNode(item) {
+    return h(
+      'div',
+      { class: 'unread-separator', 'data-testid': 'unread-separator', role: 'separator' },
+      h('span', null, item.label),
+    );
+  }
+
   /** Keyed reconciliation of the timeline. Returns info about what changed. */
   function reconcile(timeline, isBuddyChat) {
     const seen = new Set();
@@ -264,7 +280,9 @@ export function createChatView({ root, store, actions }) {
     for (const item of timeline) {
       let el = nodes.get(item.key);
       if (!el) {
-        el = item.kind === 'date' ? createDateNode(item) : createMessageNode(item);
+        if (item.kind === 'date') el = createDateNode(item);
+        else if (item.kind === 'unread') el = createUnreadNode(item);
+        else el = createMessageNode(item);
         if (initialScrollDone && item.kind === 'message') el.classList.add('msg--appear');
         nodes.set(item.key, el);
         if (item.kind === 'message') created.push(item);
@@ -316,6 +334,9 @@ export function createChatView({ root, store, actions }) {
     pendingScrollToBottom = 'instant';
     headerSig = '';
     stateSig = '';
+    unreadPending = state.unreadOnOpen || 0;
+    unreadEndKey = null;
+    unreadMarker = null;
     setText(live, '');
     const peer = peerFor(state, peerId);
     const isBuddy = peerId === BUDDY_ID || Boolean(peer.isBot);
@@ -514,11 +535,26 @@ export function createChatView({ root, store, actions }) {
       const anchorTop = anchor ? anchor.offsetTop : 0;
       const prevScrollTop = list.scrollTop;
 
+      // Place the divider once the history is in. Unread is counted back from the newest
+      // message at that point, so later messages don't move it; while the first unread
+      // message is in a page not loaded yet, it is placed again as older pages arrive.
+      if (unreadPending > 0 && conv?.status === 'ready') {
+        if (unreadEndKey === null && items.length > 0) {
+          unreadEndKey = messageKey(items[items.length - 1]);
+        }
+        const found = unreadEndKey
+          ? findFirstUnread(items, state.me?.uid, unreadPending, unreadEndKey)
+          : null;
+        unreadMarker = found ? { key: found.key, count: unreadPending } : null;
+        if (!found || found.complete || !conv.hasMore) unreadPending = 0;
+      }
+
       const timeline = buildTimeline(items, {
         myId: state.me?.uid,
         watermarks,
         isBuddyChat: isBuddy,
         now,
+        unread: unreadMarker,
       });
       const { created } = reconcile(timeline, isBuddy);
       renderedItems = items;
@@ -531,7 +567,9 @@ export function createChatView({ root, store, actions }) {
       const prepended = shift > 0;
       if (!initialScrollDone) {
         if (conv?.status === 'ready') {
-          scrollToBottom('instant');
+          const divider = unreadMarker ? nodes.get('unread') : null;
+          if (divider) scrollToUnread(divider);
+          else scrollToBottom('instant');
           initialScrollDone = true;
           pendingScrollToBottom = false;
         }
@@ -559,6 +597,18 @@ export function createChatView({ root, store, actions }) {
     } else if (showTyping && typingWasHidden && isNearBottom()) {
       scrollToBottom('smooth');
     }
+  }
+
+  /**
+   * Opening a chat with unread messages starts at the divider (or at the bottom when everything
+   * after it fits on screen).
+   * @param {HTMLElement} divider
+   */
+  function scrollToUnread(divider) {
+    const offset = divider.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    list.scrollTop = Math.min(list.scrollTop + offset - 8, list.scrollHeight - list.clientHeight);
+    newCount = 0;
+    updateScrollButton();
   }
 
   /** True if node `a` comes after node `b` in document order. */

@@ -172,9 +172,18 @@ describe('mock server', () => {
       const res = await fetch(`${line}/health`);
       assert.equal(res.status, 200);
     } finally {
-      const exited = new Promise((resolve) => child.once('exit', resolve));
+      const exited = new Promise((resolve) =>
+        child.once('exit', (code, signal) => resolve({ code, signal })),
+      );
       child.kill('SIGTERM');
-      assert.equal(await exited, 0);
+      const { code, signal } = await exited;
+      if (process.platform === 'win32') {
+        // Windows has no catchable SIGTERM: kill() terminates the process outright, so the
+        // graceful-shutdown path cannot run. It is still exercised on POSIX (and in CI).
+        assert.equal(signal, 'SIGTERM');
+      } else {
+        assert.equal(code, 0);
+      }
     }
   });
 });

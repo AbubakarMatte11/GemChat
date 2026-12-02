@@ -149,6 +149,48 @@ describe('Firebase wiring (offline)', () => {
       await deps.close();
     }
   });
+
+  it('passes checkRevoked through to firebase-admin and maps revocation to unauthorized', async () => {
+    const { getApps } = require('firebase-admin/app');
+    const { getAuth } = require('firebase-admin/auth');
+    const { privateKey } = crypto.generateKeyPairSync('rsa', {
+      modulusLength: 2048,
+      privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+      publicKeyEncoding: { type: 'spki', format: 'pem' },
+    });
+    const before = new Set(getApps());
+    const deps = createFirebaseDeps({
+      firebase: {
+        projectId: 'demo-revoke',
+        credentials: {
+          projectId: 'demo-revoke',
+          clientEmail: 'svc@demo-revoke.iam.gserviceaccount.com',
+          privateKey,
+        },
+        credentialsFile: null,
+      },
+    });
+    try {
+      const app = getApps().find((a) => !before.has(a));
+      const adminAuth = getAuth(app); // the same per-app instance createFirebaseDeps uses
+      const seen = [];
+      adminAuth.verifyIdToken = async (_token, checkRevoked) => {
+        seen.push(checkRevoked);
+        if (checkRevoked) {
+          throw Object.assign(new Error('revoked'), { code: 'auth/id-token-revoked' });
+        }
+        return { uid: 'u1', exp: 123 };
+      };
+      assert.equal((await deps.auth.verifyIdToken('t')).uid, 'u1');
+      await assert.rejects(
+        deps.auth.verifyIdToken('t', { checkRevoked: true }),
+        (e) => e instanceof AppError && e.code === 'unauthorized',
+      );
+      assert.deepEqual(seen, [false, true]);
+    } finally {
+      await deps.close();
+    }
+  });
 });
 
 describe('verifyIdToken error classification', () => {

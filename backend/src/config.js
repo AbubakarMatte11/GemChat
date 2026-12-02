@@ -6,6 +6,7 @@ const DEFAULT_PORT = 3001;
 const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 // Generous: on models that "think", thinking tokens count against this budget.
 const DEFAULT_GEMINI_MAX_OUTPUT_TOKENS = 4096;
+const DEFAULT_REVOCATION_CHECK_MINUTES = 5;
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'];
 const NODE_ENVS = ['development', 'production', 'test'];
 
@@ -126,6 +127,20 @@ function loadConfig(env = process.env, { mock = false } = {}) {
     }
   }
 
+  let revocationCheckMinutes = DEFAULT_REVOCATION_CHECK_MINUTES;
+  if (!blank(env.TOKEN_REVOCATION_CHECK_MINUTES)) {
+    revocationCheckMinutes = Number(env.TOKEN_REVOCATION_CHECK_MINUTES);
+    if (
+      !Number.isInteger(revocationCheckMinutes) ||
+      revocationCheckMinutes < 0 ||
+      revocationCheckMinutes > 60
+    ) {
+      problems.push(
+        `TOKEN_REVOCATION_CHECK_MINUTES must be an integer between 0 (off) and 60 (got "${env.TOKEN_REVOCATION_CHECK_MINUTES}")`,
+      );
+    }
+  }
+
   const geminiModel = blank(env.GEMINI_MODEL) ? DEFAULT_GEMINI_MODEL : env.GEMINI_MODEL.trim();
   const geminiApiKey = blank(env.GEMINI_API_KEY) ? null : env.GEMINI_API_KEY.trim();
   let geminiMaxOutputTokens = DEFAULT_GEMINI_MAX_OUTPUT_TOKENS;
@@ -192,6 +207,11 @@ function loadConfig(env = process.env, { mock = false } = {}) {
       model: geminiModel,
       maxOutputTokens: geminiMaxOutputTokens,
     }),
+    /**
+     * How often open sockets re-check their ID token for revocation / disabled accounts
+     * (0 = never; handshakes then skip the check too).
+     */
+    revocationCheckMs: revocationCheckMinutes * 60_000,
     /** Contacts directory cache lifetime. */
     directoryCacheTtlMs: mock ? 0 : 30_000,
     /** How long "user does not exist" lookups are cached. */
@@ -207,5 +227,6 @@ module.exports = {
   ConfigError,
   DEFAULT_GEMINI_MODEL,
   DEFAULT_GEMINI_MAX_OUTPUT_TOKENS,
+  DEFAULT_REVOCATION_CHECK_MINUTES,
   DEFAULT_PORT,
 };

@@ -1,0 +1,8 @@
+# Normalise line endings so Prettier (endOfLine: lf) and .editorconfig agree on every OS,
+# including Windows checkouts with core.autocrlf=true.
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.jpg binary
+*.webp binary

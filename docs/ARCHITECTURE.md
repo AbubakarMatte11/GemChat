@@ -64,6 +64,15 @@ production messengers. For a message authored by me in a conversation with peer 
 - `delivered` if `message.createdAt <= deliveredAt[P]`
 - `sent` otherwise (and `pending` / `failed` client-side before the server acknowledges)
 
+The server stamps `readAt` / `deliveredAt` with its own clock when it receives
+`conversation:read` / `conversation:delivered`. Clients debounce these events (250 ms) but send a
+pending read receipt immediately when the user leaves the chat, so messages arriving after that
+are not marked read.
+
+When a chat with unread messages is opened, the client shows an "N unread messages" divider
+before the first of them (counted back from the newest message at that moment, loading older
+pages if needed) and scrolls to it; it goes away when the user replies or leaves the chat.
+
 ## REST API
 
 Base URL: `API_BASE_URL`. Every `/api/*` route requires `Authorization: Bearer <Firebase ID token>`.
@@ -115,6 +124,14 @@ transient, retry) and `"rate_limited"` (more than 60 handshakes per minute per I
 10 s per user, or 10 concurrent sockets per user). Clients retry both with backoff and never sign
 the user out for them. A socket is disconnected by the server when its ID token expires; the client
 reconnects with a fresh token.
+
+Revoked sessions (`revokeRefreshTokens`) and disabled users are checked with
+`verifyIdToken(token, checkRevoked)` on every handshake and then every
+`TOKEN_REVOCATION_CHECK_MINUTES` (default 5) on each open socket; a socket that fails the check is
+disconnected, and its reconnect is refused as `unauthorized`, so the client signs out. If the
+check cannot reach Firebase Auth the socket stays connected and is checked again next time. REST
+requests skip this check (it costs an Auth API call), so a revoked session keeps REST access until
+its ID token expires (at most 1 h).
 
 On connect the server joins the socket to the private room `user:{uid}`. All events for a user are
 delivered to that room, so every open tab receives them, including events for conversations that

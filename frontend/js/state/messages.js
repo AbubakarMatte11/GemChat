@@ -119,12 +119,50 @@ export function replaceWithNewestPage(items, page) {
 }
 
 /**
- * Build the render list: date separators + messages with grouping flags.
+ * Where the "N unread messages" divider goes: the earliest of the last `count` messages not
+ * written by me, counting back from the message with key `endKey` (the newest one when the chat
+ * was opened, so messages arriving later don't move the divider; default: the last item).
+ * `complete` is false when fewer than `count` such messages are loaded: `key` is then the
+ * earliest loaded one, and should be looked up again once older messages arrive.
+ * Null when there is nothing to mark.
+ * @param {Array<{ authorId: string, id?: string, clientId?: string | null }>} items ascending
+ * @param {string | undefined} myId
+ * @param {number} count
+ * @param {string | null} [endKey]
+ * @returns {{ key: string, complete: boolean } | null}
+ */
+export function findFirstUnread(items, myId, count, endKey = null) {
+  if (!(count > 0)) return null;
+  let end = items.length - 1;
+  if (endKey !== null) {
+    end = items.findIndex((m) => messageKey(m) === endKey);
+    if (end < 0) return null;
+  }
+  let found = null;
+  let seen = 0;
+  for (let i = end; i >= 0 && seen < count; i -= 1) {
+    if (items[i].authorId === myId) continue;
+    found = items[i];
+    seen += 1;
+  }
+  return found ? { key: messageKey(found), complete: seen === count } : null;
+}
+
+/** "1 unread message" / "N unread messages". */
+export function unreadLabel(count) {
+  return count === 1 ? '1 unread message' : `${count} unread messages`;
+}
+
+/**
+ * Build the render list: date separators, the "N unread messages" divider (`unread`) and
+ * messages with grouping flags.
  * @param {any[]} items ascending messages
- * @param {{ myId: string, watermarks?: any, isBuddyChat?: boolean, now?: number, locale?: string, timeZone?: string }} opts
+ * @param {{ myId: string, watermarks?: any, isBuddyChat?: boolean, now?: number, locale?: string, timeZone?: string, unread?: { key: string, count: number } | null }} opts
  */
 export function buildTimeline(items, opts) {
   const { myId, watermarks, isBuddyChat = false, locale, timeZone } = opts;
+  /** @type {{ key: string, count: number } | null} divider before the message with this key */
+  const unread = opts.unread ?? null;
   const now = opts.now ?? Date.now();
   const out = [];
   let lastDay = null;
@@ -149,11 +187,19 @@ export function buildTimeline(items, opts) {
     const prev = items[i - 1];
     const nextMsg = items[i + 1];
     const author = authorKind(message, myId);
-    const groupStart = !sameGroup(prev, message, days[i - 1], day);
-    const groupEnd = !sameGroup(message, nextMsg, day, days[i + 1]);
+    const key = messageKey(message);
+    const isFirstUnread = unread !== null && key === unread.key;
+    if (isFirstUnread) {
+      out.push({ kind: 'unread', key: 'unread', label: unreadLabel(unread.count) });
+    }
+    // The divider splits bubble groups.
+    const groupStart = isFirstUnread || !sameGroup(prev, message, days[i - 1], day);
+    const groupEnd =
+      (unread !== null && nextMsg !== undefined && messageKey(nextMsg) === unread.key) ||
+      !sameGroup(message, nextMsg, day, days[i + 1]);
     out.push({
       kind: 'message',
-      key: messageKey(message),
+      key,
       message,
       author,
       status: author === 'me' ? computeStatus(message, watermarks) : null,
