@@ -1,0 +1,211 @@
+/* ==========================================================================
+   Design tokens — the only place colours, radii, shadows and motion are defined.
+   Brand: indigo/periwinkle primary + amber/gold accent (from the GemChat logo).
+   ========================================================================== */
+
+:root {
+  /* Brand scale (indigo / periwinkle) */
+  --indigo-50: #eef0fe;
+  --indigo-100: #e0e3fd;
+  --indigo-200: #c6cafb;
+  --indigo-300: #a3a8f7;
+  --indigo-400: #8186f0;
+  --indigo-500: #6467e6;
+  --indigo-600: #4f51d6;
+  --indigo-700: #4140b8;
+  --indigo-800: #363594;
+  --indigo-900: #2e2e74;
+  --indigo-950: #1c1b45;
+
+  /* Accent scale (amber / gold) */
+  --amber-50: #fff8e6;
+  --amber-100: #fdecc0;
+  --amber-200: #fbdc8c;
+  --amber-300: #f8c95a;
+  --amber-400: #f5b32f;
+  --amber-500: #e09a14;
+  --amber-700: #92590a;
+  --amber-900: #4a2f07;
+
+  /* Feedback */
+  --red-500: #e5484d;
+  --red-600: #d1343a;
+  --red-700: #b4232a;
+  --green-500: #2fb36d;
+  --sky-300: #93dcff;
+
+  /* Typography */
+  --font-sans:
+    'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans',
+    sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+  --font-mono:
+    ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-md: 0.9375rem;
+  --text-lg: 1.0625rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --leading: 1.45;
+
+  /* Spacing (8px grid, with 4px half-steps) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Radii */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-bubble: 16px;
+  --radius-bubble-tail: 6px;
+  --radius-pill: 999px;
+
+  /* Layout */
+  --sidebar-width: 360px;
+  --header-height: 64px;
+  --content-max: 820px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --duration-fast: 120ms;
+  --duration: 200ms;
+  --duration-slow: 280ms;
+
+  /* Safe areas */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}
+
+/* ---------- Light theme (default) ---------- */
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  --color-bg: #f4f5fa;
+  --color-surface: #ffffff;
+  --color-surface-raised: #ffffff;
+  --color-surface-hover: #f4f5fb;
+  --color-surface-active: #eceefb;
+  --color-surface-sunken: #eff0f6;
+  --color-chat-bg: #eef0f7;
+  --color-chat-pattern: rgba(79, 81, 214, 0.05);
+  --color-border: #e3e5ee;
+  --color-border-strong: #cfd2e0;
+
+  --color-text: #171a2c;
+  --color-text-muted: #545871;
+  --color-text-subtle: #676b84;
+  --color-text-inverse: #ffffff;
+
+  --color-primary: var(--indigo-600);
+  --color-primary-hover: var(--indigo-700);
+  --color-primary-soft: var(--indigo-50);
+  --color-primary-soft-text: var(--indigo-700);
+  --color-primary-text: var(--indigo-600);
+  --color-on-primary: #ffffff;
+
+  --color-accent: var(--amber-400);
+  --color-on-accent: #2b1d02;
+  --color-accent-text: var(--amber-700);
+
+  --color-bubble-me: var(--indigo-600);
+  --color-bubble-me-text: #ffffff;
+  --color-bubble-me-meta: rgba(255, 255, 255, 0.88);
+  --color-bubble-peer: #ffffff;
+  --color-bubble-peer-text: var(--color-text);
+  --color-bubble-ai: #fff8e8;
+  --color-bubble-ai-border: #f4e1b2;
+  --color-bubble-ai-text: var(--color-text);
+  --color-tick-read: var(--sky-300);
+  --color-code-bg: rgba(23, 26, 44, 0.06);
+  --color-code-block-bg: #1d1f33;
+  --color-code-block-text: #e8e9f3;
+
+  --color-online: var(--green-500);
+  --color-danger: var(--red-600);
+  --color-danger-soft: #fdecec;
+  --color-danger-text: var(--red-700);
+  --color-focus: var(--indigo-600);
+  --color-scrim: rgba(17, 19, 36, 0.45);
+  --color-skeleton: #e6e8f1;
+  --color-skeleton-shine: #f3f4f9;
+
+  --shadow-xs: 0 1px 1px rgba(23, 26, 44, 0.06);
+  --shadow-sm: 0 1px 2px rgba(23, 26, 44, 0.08), 0 1px 1px rgba(23, 26, 44, 0.04);
+  --shadow-md: 0 4px 12px rgba(23, 26, 44, 0.08), 0 2px 4px rgba(23, 26, 44, 0.05);
+  --shadow-lg: 0 16px 40px rgba(23, 26, 44, 0.14), 0 4px 12px rgba(23, 26, 44, 0.08);
+}
+
+/* ---------- Dark theme ---------- */
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-bg: #0e0f1a;
+  --color-surface: #151726;
+  --color-surface-raised: #1b1d30;
+  --color-surface-hover: #1d2034;
+  --color-surface-active: #262a46;
+  --color-surface-sunken: #11121f;
+  --color-chat-bg: #0f1120;
+  --color-chat-pattern: rgba(129, 134, 240, 0.05);
+  --color-border: #262941;
+  --color-border-strong: #353957;
+
+  --color-text: #e8e9f3;
+  --color-text-muted: #a8abc6;
+  --color-text-subtle: #9195b3;
+  --color-text-inverse: #0e0f1a;
+
+  --color-primary: var(--indigo-500);
+  --color-primary-hover: var(--indigo-400);
+  --color-primary-soft: rgba(100, 103, 230, 0.18);
+  --color-primary-soft-text: var(--indigo-200);
+  --color-primary-text: var(--indigo-300);
+  --color-on-primary: #ffffff;
+
+  --color-accent: var(--amber-400);
+  --color-on-accent: #2b1d02;
+  --color-accent-text: var(--amber-300);
+
+  --color-bubble-me: var(--indigo-600);
+  --color-bubble-me-text: #ffffff;
+  --color-bubble-me-meta: rgba(255, 255, 255, 0.88);
+  --color-bubble-peer: #1e2136;
+  --color-bubble-peer-text: var(--color-text);
+  --color-bubble-ai: #272215;
+  --color-bubble-ai-border: #4a3c17;
+  --color-bubble-ai-text: var(--color-text);
+  --color-tick-read: var(--sky-300);
+  --color-code-bg: rgba(255, 255, 255, 0.08);
+  --color-code-block-bg: #0b0c16;
+  --color-code-block-text: #e8e9f3;
+
+  --color-online: #3ccf80;
+  --color-danger: var(--red-500);
+  --color-danger-soft: rgba(229, 72, 77, 0.16);
+  --color-danger-text: #ff8e92;
+  --color-focus: var(--indigo-300);
+  --color-scrim: rgba(3, 4, 10, 0.6);
+  --color-skeleton: #1f2236;
+  --color-skeleton-shine: #282b44;
+
+  --shadow-xs: 0 1px 1px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.4), 0 2px 4px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.55), 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration: 0ms;
+    --duration-slow: 0ms;
+  }
+}

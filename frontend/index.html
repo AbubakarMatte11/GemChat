@@ -1,15 +1,311 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="icon" type="image/png" href="../assets/images/gemchat.png">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <meta charset="UTF-8">
-    <title>Loading...</title>
-    <script src="js/app.js"></script>
-</head>
-<body>
-    <p>Loading...</p>
-</body>
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>GemChat</title>
+    <meta
+      name="description"
+      content="GemChat — real-time messaging with Buddy, a built-in AI assistant powered by Gemini."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f4f5fa" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/assets/icons/favicon-64.png" />
+    <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <script>
+      // Apply the saved theme before first paint (no flash). Mirrors js/ui/theme.js.
+      (function () {
+        var pref = 'system';
+        try {
+          pref = localStorage.getItem('gemchat.theme') || 'system';
+        } catch (e) {}
+        var dark =
+          pref === 'dark' ||
+          (pref !== 'light' &&
+            window.matchMedia &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+    />
+    <link rel="stylesheet" href="/css/tokens.css" />
+    <link rel="stylesheet" href="/css/base.css" />
+    <link rel="stylesheet" href="/css/app.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "firebase/app": "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js",
+          "firebase/auth": "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js"
+        }
+      }
+    </script>
+    <script src="/js/vendor/socket.io.min.js" defer></script>
+    <script type="module" src="/js/pages/app.js"></script>
+  </head>
+  <body>
+    <div class="boot" id="boot" role="status">
+      <img class="boot__logo" src="/assets/images/gemchat.webp" alt="" width="72" height="72" />
+      <span class="sr-only">Loading GemChat…</span>
+    </div>
+
+    <div class="connection-banner" data-testid="connection-banner" role="status" hidden>
+      <span data-icon="wifiOff" data-icon-size="16"></span>
+      <span class="connection-banner__text">Reconnecting…</span>
+    </div>
+
+    <div class="app" id="app" data-testid="app" aria-busy="true" hidden>
+      <!-- Sidebar: me, search, conversations -->
+      <aside class="sidebar" aria-label="Chats">
+        <header class="sidebar__header">
+          <button
+            type="button"
+            class="me-button"
+            data-testid="open-profile"
+            aria-haspopup="dialog"
+            aria-controls="profile-drawer"
+          >
+            <span class="me-button__avatar" id="me-avatar"></span>
+            <span class="me-button__text">
+              <span class="me-button__name" data-testid="current-user-name"></span>
+              <span class="me-button__hint">Profile &amp; settings</span>
+            </span>
+          </button>
+          <span class="brand" aria-hidden="true">
+            <img src="/assets/images/gemchat.webp" alt="" width="28" height="28" />
+            <span class="brand__name">GemChat</span>
+          </span>
+        </header>
+
+        <div class="search" role="search">
+          <label class="sr-only" for="search-input">Search contacts</label>
+          <span class="search__icon" data-icon="search" data-icon-size="18"></span>
+          <input
+            class="search__input"
+            id="search-input"
+            data-testid="search-input"
+            type="search"
+            placeholder="Search people"
+            autocomplete="off"
+            spellcheck="false"
+            enterkeyhint="search"
+          />
+          <button
+            type="button"
+            class="icon-button icon-button--sm search__clear"
+            data-testid="search-clear"
+            aria-label="Clear search"
+            hidden
+          >
+            <span data-icon="x" data-icon-size="16"></span>
+          </button>
+        </div>
+
+        <nav class="sidebar__body" aria-label="Conversations">
+          <ul class="contact-list" id="contact-list" data-testid="contact-list"></ul>
+          <div class="state" data-testid="contacts-empty" hidden>
+            <span class="state__icon" data-icon="search" data-icon-size="28"></span>
+            <p class="state__title">No results</p>
+            <p class="state__text"></p>
+          </div>
+          <div class="state" data-testid="contacts-error" role="alert" hidden>
+            <span class="state__icon" data-icon="alert" data-icon-size="28"></span>
+            <p class="state__title">Couldn’t load your chats</p>
+            <p class="state__text">Check your connection and try again.</p>
+            <button type="button" class="button button--secondary" data-testid="contacts-retry">
+              <span data-icon="refresh" data-icon-size="16"></span>
+              Retry
+            </button>
+          </div>
+        </nav>
+      </aside>
+
+      <!-- Main: welcome screen or the open conversation -->
+      <main class="main" id="main">
+        <section class="welcome" data-testid="welcome-screen" aria-labelledby="welcome-title">
+          <div class="welcome__inner">
+            <img
+              class="welcome__logo"
+              src="/assets/images/gemchat.webp"
+              alt=""
+              width="112"
+              height="112"
+            />
+            <h1 class="welcome__title" id="welcome-title">Welcome</h1>
+            <p class="welcome__lead">Pick a conversation on the left, or ask Buddy anything.</p>
+            <ul class="welcome__features">
+              <li>
+                <span class="feature-icon" data-icon="zap" data-icon-size="18"></span>
+                <span><strong>Real-time chat</strong> with typing indicators and presence</span>
+              </li>
+              <li>
+                <span class="feature-icon" data-icon="checkCheck" data-icon-size="18"></span>
+                <span><strong>Read receipts</strong> so you know when messages land</span>
+              </li>
+              <li>
+                <span
+                  class="feature-icon feature-icon--accent"
+                  data-icon="sparkles"
+                  data-icon-size="18"
+                ></span>
+                <span><strong>Buddy, your AI assistant</strong> — or type @buddy in any chat</span>
+              </li>
+            </ul>
+            <button
+              type="button"
+              class="button button--primary button--lg"
+              data-testid="welcome-buddy-button"
+            >
+              <span data-icon="sparkles" data-icon-size="18"></span>
+              Chat with Buddy
+            </button>
+          </div>
+        </section>
+
+        <section class="chat" id="chat-panel" data-testid="chat-panel" hidden>
+          <header class="chat-header">
+            <button
+              type="button"
+              class="icon-button chat-header__back"
+              data-testid="chat-back"
+              aria-label="Back to chats"
+            >
+              <span data-icon="arrowLeft"></span>
+            </button>
+            <span class="chat-header__avatar" id="chat-peer-avatar"></span>
+            <div class="chat-header__text">
+              <h2 class="chat-header__name">
+                <span data-testid="chat-peer-name"></span>
+                <span class="ai-chip" id="chat-peer-chip" hidden>AI</span>
+              </h2>
+              <p class="chat-header__status" data-testid="chat-peer-status"></p>
+            </div>
+          </header>
+
+          <div class="chat__body">
+            <div class="message-list" data-testid="message-list" tabindex="0" aria-label="Messages">
+              <div class="load-older" data-testid="load-older-spinner" role="status" hidden>
+                <span class="spinner spinner--sm"></span>
+                <span class="sr-only">Loading older messages…</span>
+              </div>
+              <div class="message-list__state" id="message-state" hidden></div>
+              <div class="message-items" id="message-items"></div>
+              <div class="typing" data-testid="typing-indicator" hidden>
+                <span class="typing__bubble" aria-hidden="true">
+                  <span class="typing__dot"></span>
+                  <span class="typing__dot"></span>
+                  <span class="typing__dot"></span>
+                </span>
+                <span class="typing__label sr-only">typing</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="scroll-bottom"
+              data-testid="scroll-to-bottom"
+              aria-label="Scroll to latest messages"
+              hidden
+            >
+              <span data-icon="arrowDown"></span>
+              <span class="scroll-bottom__count" hidden></span>
+            </button>
+          </div>
+
+          <footer class="composer">
+            <div class="buddy-tip" data-testid="buddy-tip" hidden>
+              <span data-icon="sparkles" data-icon-size="16"></span>
+              <span class="buddy-tip__text">Tip: start with <kbd>@buddy</kbd> to ask the AI</span>
+              <button
+                type="button"
+                class="icon-button icon-button--sm"
+                data-testid="buddy-tip-dismiss"
+                aria-label="Dismiss tip"
+              >
+                <span data-icon="x" data-icon-size="14"></span>
+              </button>
+            </div>
+            <form class="composer__form" novalidate>
+              <div class="composer__field">
+                <textarea
+                  class="composer__input"
+                  id="composer-input"
+                  data-testid="composer-input"
+                  rows="1"
+                  placeholder="Message"
+                  aria-label="Message"
+                  autocomplete="off"
+                  enterkeyhint="send"
+                ></textarea>
+                <span class="char-counter" data-testid="char-counter" hidden></span>
+              </div>
+              <button
+                type="submit"
+                class="send-button"
+                data-testid="send-button"
+                aria-label="Send message"
+                disabled
+              >
+                <span data-icon="send"></span>
+              </button>
+            </form>
+          </footer>
+
+          <div class="sr-only" id="chat-live" aria-live="polite" aria-atomic="true"></div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Profile & settings drawer -->
+    <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+    <aside
+      class="drawer"
+      id="profile-drawer"
+      data-testid="profile-drawer"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="profile-title"
+      hidden
+    >
+      <header class="drawer__header">
+        <h2 class="drawer__title" id="profile-title">Profile &amp; settings</h2>
+        <button
+          type="button"
+          class="icon-button"
+          data-testid="profile-close"
+          aria-label="Close profile"
+        >
+          <span data-icon="x"></span>
+        </button>
+      </header>
+      <div class="drawer__body">
+        <div class="profile-card">
+          <span id="profile-avatar"></span>
+          <p class="profile-card__name" data-testid="profile-name"></p>
+          <p class="profile-card__email" data-testid="profile-email"></p>
+        </div>
+        <div class="field">
+          <label class="field__label" for="theme-select">Theme</label>
+          <select class="select" id="theme-select" data-testid="theme-select">
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+          <p class="field__hint">System follows your device setting.</p>
+        </div>
+      </div>
+      <footer class="drawer__footer">
+        <button type="button" class="button button--danger button--block" data-testid="sign-out">
+          <span data-icon="logOut" data-icon-size="18"></span>
+          Sign out
+        </button>
+      </footer>
+    </aside>
+
+    <div class="toast-region" id="toast-region" aria-live="polite" aria-relevant="additions"></div>
+  </body>
 </html>
