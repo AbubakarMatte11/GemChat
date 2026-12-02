@@ -1,0 +1,28 @@
+{
+  "name": "gemchat",
+  "private": true,
+  "description": "GemChat \u2014 real-time messaging with a built-in Gemini assistant",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test:backend": "npm --prefix backend test",
+    "test:frontend": "node --test \"frontend/tests/**/*.test.js\"",
+    "test:e2e": "playwright test",
+    "test": "npm run test:backend && npm run test:frontend && npm run test:e2e",
+    "dev:mock": "npm --prefix backend run dev:mock"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.63.0",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.1"
+  }
+}
