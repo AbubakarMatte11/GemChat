@@ -74,6 +74,11 @@ function attachSocket(httpServer, { config, logger, auth, services, limits = {} 
   const typingLimiter = createRateLimiter(limits.typing ?? { limit: 30, windowMs: 10_000 });
   // Profile upsert + pending deliveries run at most once per window per user on reconnect storms.
   const connectWork = createKeyedThrottle({ windowMs: limits.connectWorkWindowMs ?? 5_000 });
+  // Revoked sessions / disabled users: checked on every handshake (otherwise a disconnected
+  // client would reconnect straight away with its cached, still unexpired token) and then
+  // periodically on each open socket. 0 turns both off.
+  const revocationCheckMs = limits.revocationCheckMs ?? config.revocationCheckMs;
+  const checkRevoked = revocationCheckMs > 0;
 
   services.onReset(() => {
     handshakesPerIp.reset();
@@ -89,7 +94,7 @@ function attachSocket(httpServer, { config, logger, auth, services, limits = {} 
         throw rateLimited('Too many connection attempts');
       }
       const token = socket.handshake.auth && socket.handshake.auth.token;
-      const { user, exp } = await authenticate(auth, token);
+      const { user, exp } = await authenticate(auth, token, { checkRevoked });
       if (!connectionsPerUser.take(user.uid)) throw rateLimited('Too many connections');
       if (presence.socketCount(user.uid) >= maxSocketsPerUser) {
         throw rateLimited('Too many open connections');
@@ -137,6 +142,38 @@ function attachSocket(httpServer, { config, logger, auth, services, limits = {} 
         Math.min(delay, MAX_TIMER_MS),
       );
       expiryTimer.unref();
+    }
+
+    // Re-verify the handshake token with checkRevoked. Only a definite "unauthorized" (revoked
+    // session, disabled user) disconnects; if Auth is unreachable the socket stays up and the
+    // next tick retries, so an outage never drops every user at once.
+    /** @type {NodeJS.Timeout | null} */
+    let revocationTimer = null;
+    if (checkRevoked) {
+      let checking = false;
+      revocationTimer = setInterval(
+        async () => {
+          if (checking || !socket.connected) return;
+          checking = true;
+          try {
+            await authenticate(auth, socket.handshake.auth?.token, { checkRevoked: true });
+          } catch (err) {
+            if (err instanceof AppError && err.code === 'unauthorized') {
+              slog.info('session revoked or user disabled, disconnecting');
+              socket.disconnect(true);
+            } else {
+              slog.warn(
+                { err: { code: err?.code, message: err?.message } },
+                'revocation check failed',
+              );
+            }
+          } finally {
+            checking = false;
+          }
+        },
+        Math.min(revocationCheckMs, MAX_TIMER_MS),
+      );
+      revocationTimer.unref();
     }
 
     /**
@@ -203,6 +240,7 @@ function attachSocket(httpServer, { config, logger, auth, services, limits = {} 
     socket.on('disconnect', (reason) => {
       slog.debug({ reason }, 'disconnected');
       if (expiryTimer) clearTimeout(expiryTimer);
+      if (revocationTimer) clearInterval(revocationTimer);
       for (const peerId of typingTo) {
         events.emitTo([peerId], 'typing', {
           conversationId: conversationId(user.uid, peerId),

@@ -8,6 +8,7 @@ const {
   ConfigError,
   DEFAULT_GEMINI_MODEL,
   DEFAULT_GEMINI_MAX_OUTPUT_TOKENS,
+  DEFAULT_REVOCATION_CHECK_MINUTES,
 } = require('../src/config');
 
 const PEM = '-----BEGIN PRIVATE KEY-----\\nabc\\n-----END PRIVATE KEY-----\\n';
@@ -147,6 +148,25 @@ describe('config', () => {
     for (const bad of ['0', 'lots', '1.5', '100000']) {
       const problems = problemsOf(() => loadConfig({ ...valid, GEMINI_MAX_OUTPUT_TOKENS: bad }));
       assert.match(problems[0], /GEMINI_MAX_OUTPUT_TOKENS/);
+    }
+  });
+
+  it('TOKEN_REVOCATION_CHECK_MINUTES defaults to 5, 0 turns it off, and is validated', () => {
+    assert.equal(DEFAULT_REVOCATION_CHECK_MINUTES, 5);
+    assert.equal(loadConfig({ ...valid }).revocationCheckMs, 5 * 60_000);
+    assert.equal(
+      loadConfig({ ...valid, TOKEN_REVOCATION_CHECK_MINUTES: '0' }).revocationCheckMs,
+      0,
+    );
+    assert.equal(
+      loadConfig({ ...valid, TOKEN_REVOCATION_CHECK_MINUTES: '15' }).revocationCheckMs,
+      15 * 60_000,
+    );
+    for (const bad of ['-1', '61', '2.5', 'soon']) {
+      const problems = problemsOf(() =>
+        loadConfig({ ...valid, TOKEN_REVOCATION_CHECK_MINUTES: bad }),
+      );
+      assert.match(problems[0], /TOKEN_REVOCATION_CHECK_MINUTES/);
     }
   });
 

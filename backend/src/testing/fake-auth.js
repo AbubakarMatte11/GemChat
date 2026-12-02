@@ -3,8 +3,11 @@
 /**
  * Fake Firebase Auth for tests and the mock server.
  *
- * Token format: `mock:` + base64url(JSON.stringify({ uid, name, email, picture })).
+ * Token format: `mock:` + base64url(JSON.stringify({ uid, name, email, picture, exp?, authTime? })).
  * Any user who presents a valid token is added to the fake user directory.
+ *
+ * Like firebase-admin, disabled users and revoked sessions are only rejected when
+ * verifyIdToken is called with `{ checkRevoked: true }`.
  */
 
 const { AppError } = require('../lib/errors');
@@ -19,8 +22,9 @@ const SEED_USERS = Object.freeze([
 
 /**
  * Builds a mock ID token for a user. `exp` (epoch seconds) is optional; without it the token
- * never expires.
- * @param {{ uid: string, name?: string | null, email?: string | null, picture?: string | null, exp?: number }} user
+ * never expires. `authTime` (epoch seconds, default 0) is when the user signed in: the token is
+ * revoked when revokeRefreshTokens() ran after it.
+ * @param {{ uid: string, name?: string | null, email?: string | null, picture?: string | null, exp?: number, authTime?: number }} user
  */
 function mockToken(user) {
   const claims = {
@@ -29,6 +33,7 @@ function mockToken(user) {
     email: user.email ?? null,
     picture: user.picture ?? null,
     ...(typeof user.exp === 'number' ? { exp: user.exp } : {}),
+    ...(typeof user.authTime === 'number' ? { authTime: user.authTime } : {}),
   };
   return TOKEN_PREFIX + Buffer.from(JSON.stringify(claims), 'utf8').toString('base64url');
 }
@@ -41,6 +46,8 @@ function toRecord(u) {
     email: u.email ?? undefined,
     photoURL: u.picture ?? undefined,
     disabled: false,
+    /** epoch seconds; sessions that signed in before this are revoked */
+    tokensValidAfter: 0,
   };
 }
 
@@ -51,7 +58,7 @@ function toRecord(u) {
 function createFakeAuth({ seed = SEED_USERS, pageSize = 1000 } = {}) {
   /** @type {Map<string, ReturnType<typeof toRecord>>} */
   let users = new Map();
-  const calls = { verifyIdToken: 0, listUsers: 0, getUser: 0 };
+  const calls = { verifyIdToken: 0, checkRevoked: 0, listUsers: 0, getUser: 0 };
 
   function reset() {
     users = new Map(seed.map((u) => [u.uid, toRecord(u)]));
@@ -64,9 +71,13 @@ function createFakeAuth({ seed = SEED_USERS, pageSize = 1000 } = {}) {
 
   return {
     calls,
-    /** @param {string} token */
-    async verifyIdToken(token) {
+    /**
+     * @param {string} token
+     * @param {{ checkRevoked?: boolean }} [options]
+     */
+    async verifyIdToken(token, { checkRevoked = false } = {}) {
       calls.verifyIdToken += 1;
+      if (checkRevoked) calls.checkRevoked += 1;
       if (typeof token !== 'string' || !token.startsWith(TOKEN_PREFIX)) throw invalid();
       let claims;
       try {
@@ -92,7 +103,10 @@ function createFakeAuth({ seed = SEED_USERS, pageSize = 1000 } = {}) {
         picture: typeof claims.picture === 'string' ? claims.picture : null,
       };
       const existing = users.get(user.uid);
-      if (existing && existing.disabled) throw invalid();
+      if (checkRevoked && existing) {
+        const authTime = typeof claims.authTime === 'number' ? claims.authTime : 0;
+        if (existing.disabled || authTime < existing.tokensValidAfter) throw invalid();
+      }
       if (!existing) users.set(user.uid, toRecord(user));
       return { ...user, exp };
     },
@@ -126,6 +140,20 @@ function createFakeAuth({ seed = SEED_USERS, pageSize = 1000 } = {}) {
     /** Test helper: add or replace a user record. */
     addUser(user, { disabled = false } = {}) {
       users.set(user.uid, { ...toRecord(user), disabled });
+    },
+    /** Test helper: enable or disable an existing user. */
+    setDisabled(uid, disabled) {
+      const u = users.get(uid);
+      if (u) u.disabled = disabled;
+    },
+    /**
+     * Same as firebase-admin's auth.revokeRefreshTokens(): tokens of sessions that signed in
+     * before now fail verification with checkRevoked.
+     * @param {string} uid
+     */
+    revokeRefreshTokens(uid) {
+      const u = users.get(uid);
+      if (u) u.tokensValidAfter = Math.floor(Date.now() / 1000);
     },
     reset,
   };

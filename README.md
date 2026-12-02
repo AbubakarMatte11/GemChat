@@ -59,18 +59,19 @@ The mock server listens on `127.0.0.1` only (override with `HOST`).
 
 ### Backend environment variables
 
-| Variable                         | Required | Description                                                          |
-| -------------------------------- | -------- | -------------------------------------------------------------------- |
-| `PORT`                           | no       | HTTP port (default `3001`)                                           |
-| `NODE_ENV`                       | no       | `production` in deployed environments                                |
-| `CORS_ORIGINS`                   | yes\*    | Comma-separated list of allowed frontend origins                     |
-| `FIREBASE_PROJECT_ID`            | yes†     | Service account project id                                           |
-| `FIREBASE_CLIENT_EMAIL`          | yes†     | Service account client email                                         |
-| `FIREBASE_PRIVATE_KEY`           | yes†     | Service account private key (`\n` escapes are supported)             |
-| `GOOGLE_APPLICATION_CREDENTIALS` | †        | Path to a service account JSON file, instead of the three vars above |
-| `GEMINI_API_KEY`                 | yes      | Gemini API key                                                       |
-| `GEMINI_MODEL`                   | no       | Gemini model id (default `gemini-3.5-flash-lite`)                    |
-| `LOG_LEVEL`                      | no       | `fatal`, `error`, `warn`, `info` (default), `debug`, `trace`         |
+| Variable                         | Required | Description                                                               |
+| -------------------------------- | -------- | ------------------------------------------------------------------------- |
+| `PORT`                           | no       | HTTP port (default `3001`)                                                |
+| `NODE_ENV`                       | no       | `production` in deployed environments                                     |
+| `CORS_ORIGINS`                   | yes\*    | Comma-separated list of allowed frontend origins                          |
+| `FIREBASE_PROJECT_ID`            | yes†     | Service account project id                                                |
+| `FIREBASE_CLIENT_EMAIL`          | yes†     | Service account client email                                              |
+| `FIREBASE_PRIVATE_KEY`           | yes†     | Service account private key (`\n` escapes are supported)                  |
+| `GOOGLE_APPLICATION_CREDENTIALS` | †        | Path to a service account JSON file, instead of the three vars above      |
+| `GEMINI_API_KEY`                 | yes      | Gemini API key                                                            |
+| `GEMINI_MODEL`                   | no       | Gemini model id (default `gemini-3.5-flash-lite`)                         |
+| `LOG_LEVEL`                      | no       | `fatal`, `error`, `warn`, `info` (default), `debug`, `trace`              |
+| `TOKEN_REVOCATION_CHECK_MINUTES` | no       | How often open sockets re-check for revoked sessions (default 5, 0 = off) |
 
 \* Required in production. † Provide either the three `FIREBASE_*` variables or
 `GOOGLE_APPLICATION_CREDENTIALS`.

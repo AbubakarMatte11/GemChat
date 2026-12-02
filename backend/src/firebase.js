@@ -59,15 +59,17 @@ function createFirebaseDeps(config) {
     Timestamp,
     auth: {
       /**
-       * Verifies signature, audience and expiry. checkRevoked is deliberately false: checking
-       * revocation costs an Auth API call per verification. Revoked sessions stop working when
-       * their ID token expires (at most 1 h; sockets are disconnected at `exp`).
+       * Verifies signature, audience and expiry. With checkRevoked it also rejects tokens of
+       * disabled users and revoked sessions, at the cost of an Auth API call, so only socket
+       * handshakes and the periodic socket re-check ask for it. REST requests do not: a revoked
+       * session keeps REST access until its ID token expires (at most 1 h).
        * @param {string} token
+       * @param {{ checkRevoked?: boolean }} [options]
        */
-      async verifyIdToken(token) {
+      async verifyIdToken(token, { checkRevoked = false } = {}) {
         let decoded;
         try {
-          decoded = await adminAuth.verifyIdToken(token, false);
+          decoded = await adminAuth.verifyIdToken(token, checkRevoked);
         } catch (err) {
           if (classifyVerifyError(err) === 'unauthorized') {
             throw new AppError('unauthorized', 'Invalid or expired token', { cause: err });
