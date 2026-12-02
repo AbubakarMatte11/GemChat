@@ -417,6 +417,7 @@ describe('production app', () => {
     const deps = createMockDeps({ config, logger });
     const services = createServices(deps);
     assert.throws(() => createApp({ ...deps, services }, { staticDir: '/tmp' }), /mock mode/);
+    assert.throws(() => createApp({ ...deps, services }, { browserAuthDir: '/tmp' }), /mock mode/);
     assert.throws(
       () => createApp({ ...deps, services }, { testRoutes: { reset: async () => {} } }),
       /mock mode/,

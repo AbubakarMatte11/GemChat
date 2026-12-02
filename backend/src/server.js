@@ -44,7 +44,8 @@ const { createServices } = require('./services');
 /**
  * Creates the HTTP + Socket.IO server (not yet listening).
  * @param {Deps} deps
- * @param {{ staticDir?: string, testRoutes?: boolean }} [options] mock server only
+ * @param {{ staticDir?: string, browserAuthDir?: string, testRoutes?: boolean }} [options]
+ *   mock server only
  */
 function createServer(deps, options = {}) {
   const services = createServices(deps);
@@ -65,7 +66,11 @@ function createServer(deps, options = {}) {
 
   const app = createApp(
     { ...deps, services },
-    { staticDir: options.staticDir, testRoutes: testRoutes },
+    {
+      staticDir: options.staticDir,
+      browserAuthDir: options.browserAuthDir,
+      testRoutes: testRoutes,
+    },
   );
   const httpServer = http.createServer(app);
   httpServer.headersTimeout = 20_000;

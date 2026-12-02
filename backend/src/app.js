@@ -1,5 +1,8 @@
 'use strict';
 
+const fs = require('node:fs');
+const path = require('node:path');
+
 const crypto = require('node:crypto');
 const express = require('express');
 const helmet = require('helmet');
@@ -20,11 +23,16 @@ const { createOriginCheck, corsOptions } = require('./http/cors');
  *   services: ReturnType<typeof import('./services').createServices>,
  *   limits?: import('./server').Deps['limits'],
  * }} deps
- * @param {{ staticDir?: string, testRoutes?: { reset(): Promise<void> } }} [options]
- *   Mock server only: serve the frontend and expose POST /__test__/reset.
+ * @param {{
+ *   staticDir?: string,
+ *   browserAuthDir?: string,
+ *   testRoutes?: { reset(): Promise<void> },
+ * }} [options]
+ *   Mock server only: serve the frontend (optionally with local Firebase Auth stand-ins from
+ *   `browserAuthDir`) and expose POST /__test__/reset.
  */
 function createApp({ config, logger, auth, services, limits }, options = {}) {
-  if ((options.staticDir || options.testRoutes) && !config.isMock) {
+  if ((options.staticDir || options.browserAuthDir || options.testRoutes) && !config.isMock) {
     throw new Error('Static files and test routes are only available in mock mode');
   }
   const log = logger.child({ component: 'http' });
@@ -121,6 +129,7 @@ function createApp({ config, logger, auth, services, limits }, options = {}) {
   }
 
   if (options.staticDir) {
+    if (options.browserAuthDir) serveLocalAuth(app, options.staticDir, options.browserAuthDir);
     app.use(express.static(options.staticDir, { index: 'index.html' }));
   }
 
@@ -150,6 +159,29 @@ function createApp({ config, logger, auth, services, limits }, options = {}) {
   });
 
   return app;
+}
+
+const FIREBASE_CDN_MODULE =
+  /https:\/\/www\.gstatic\.com\/firebasejs\/[\d.]+\/(firebase-(?:app|auth)\.js)/g;
+
+/**
+ * Mock mode: serve local Firebase stand-ins at /__mock__/ and point the pages' import maps at
+ * them, so the app runs end to end with no Google account or network access.
+ */
+function serveLocalAuth(app, staticDir, browserAuthDir) {
+  app.use('/__mock__', express.static(browserAuthDir));
+  const pages = { '/': 'index.html', '/index.html': 'index.html', '/login.html': 'login.html' };
+  app.get(Object.keys(pages), async (req, res, next) => {
+    try {
+      const html = await fs.promises.readFile(path.join(staticDir, pages[req.path]), 'utf8');
+      res
+        .type('html')
+        .set('Cache-Control', 'no-store')
+        .send(html.replace(FIREBASE_CDN_MODULE, '/__mock__/$1'));
+    } catch (err) {
+      next(err);
+    }
+  });
 }
 
 module.exports = { createApp };

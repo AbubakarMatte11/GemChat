@@ -1,6 +1,4 @@
 // Shared Playwright fixtures for GemChat end-to-end tests.
-const fs = require('node:fs');
-const path = require('node:path');
 const base = require('@playwright/test');
 
 const { expect } = base;
@@ -11,24 +9,9 @@ const USERS = {
   carol: { uid: 'carol', name: 'Carol Diaz', email: 'carol@example.com', picture: null },
 };
 
-const STUBS = {
-  'firebase-app.js': fs.readFileSync(path.join(__dirname, 'support/firebase-app.stub.js'), 'utf8'),
-  'firebase-auth.js': fs.readFileSync(
-    path.join(__dirname, 'support/firebase-auth.stub.js'),
-    'utf8',
-  ),
-};
-
-/** Route the Firebase CDN to local stubs and block every other external request. */
+/** Block every external request: the mock server serves local stand-ins for Firebase Auth. */
 async function prepareContext(context) {
-  // Fonts and any other third-party hosts are unreachable in CI; fail them fast.
-  // Registered first because Playwright tries the most recently registered route first.
   await context.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, (route) => route.abort());
-  await context.route('https://www.gstatic.com/firebasejs/**', (route) => {
-    const file = new URL(route.request().url()).pathname.split('/').pop();
-    if (!STUBS[file]) return route.abort();
-    return route.fulfill({ status: 200, contentType: 'text/javascript', body: STUBS[file] });
-  });
   await context.addInitScript(() => {
     window.GEMCHAT_CONFIG = { apiBaseUrl: location.origin };
   });

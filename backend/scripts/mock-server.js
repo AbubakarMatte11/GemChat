@@ -2,7 +2,8 @@
 
 /**
  * Mock server for local development and the E2E suite: the real app/socket code with in-memory
- * Firestore, Auth and AI fakes. Serves ../frontend on the same origin and exposes
+ * Firestore, Auth and AI fakes. Serves ../frontend on the same origin, with local stand-ins
+ * for the Firebase Auth SDK (sign in by picking a demo user — one per browser tab), and exposes
  * POST /__test__/reset. Never use in production.
  *
  * Auth tokens: `mock:` + base64url(JSON.stringify({ uid, name, email, picture })).
@@ -21,6 +22,7 @@ const { createMockDeps } = require('../src/testing/mock-deps');
 const { handleShutdown, handleFatalErrors } = require('../src/main');
 
 const FRONTEND_DIR = path.resolve(__dirname, '../../frontend');
+const BROWSER_AUTH_DIR = path.resolve(__dirname, '../src/testing/browser');
 const DEFAULT_HOST = '127.0.0.1';
 
 /** Looser connection limits: the E2E suite opens many sockets from one IP and user. */
@@ -42,7 +44,11 @@ async function startMockServer({ env = process.env, port } = {}) {
   }
   const deps = createMockDeps({ config, logger, aiDelayMs: delay, limits: MOCK_LIMITS });
   const staticDir = fs.existsSync(FRONTEND_DIR) ? FRONTEND_DIR : undefined;
-  const server = createServer(deps, { staticDir, testRoutes: true });
+  const server = createServer(deps, {
+    staticDir,
+    browserAuthDir: staticDir ? BROWSER_AUTH_DIR : undefined,
+    testRoutes: true,
+  });
   const host = env.HOST && env.HOST.trim() ? env.HOST.trim() : DEFAULT_HOST;
   const bound = await server.listen(port ?? config.port, host);
   return { server, deps, port: bound, host, logger, staticDir };

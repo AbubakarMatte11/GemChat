@@ -61,3 +61,31 @@ test.describe('authentication', () => {
     await expect(page).toHaveURL(/\/login(\.html)?$/, { timeout: 15_000 });
   });
 });
+
+test.describe('local demo sign-in (mock mode)', () => {
+  test('pick a demo user, and use a second tab as someone else', async ({ pages }) => {
+    const page = await pages.as(null);
+    await page.goto('/login.html');
+    await page.getByTestId('google-signin-button').click();
+    const dialog = page.getByRole('dialog', { name: 'Local demo sign-in' });
+    await expect(dialog).toBeVisible();
+
+    // Cancelling is silent and leaves the button usable.
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByTestId('login-error')).toBeHidden();
+
+    await page.getByTestId('google-signin-button').click();
+    await page.getByRole('button', { name: /Alice Johnson/ }).click();
+    await expect(page.getByTestId('current-user-name')).toHaveText('Alice Johnson');
+
+    // Each tab keeps its own demo user.
+    const tab2 = await page.context().newPage();
+    await tab2.goto('/login.html');
+    await tab2.getByTestId('google-signin-button').click();
+    await tab2.getByRole('button', { name: /Bob Smith/ }).click();
+    await expect(tab2.getByTestId('current-user-name')).toHaveText('Bob Smith');
+    await page.reload();
+    await expect(page.getByTestId('current-user-name')).toHaveText('Alice Johnson');
+  });
+});

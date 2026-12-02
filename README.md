@@ -32,9 +32,10 @@ npm install --prefix backend
 npm run dev:mock            # http://localhost:3001
 ```
 
-The mock server listens on `127.0.0.1` only (override with `HOST`). Firebase sign-in still loads from Google's CDN, so for a fully offline session use the e2e suite.
-Mock ID tokens have the form `mock:` + base64url(JSON `{uid, name, email, picture}`); the users
-`alice`, `bob` and `carol` are pre-seeded.
+Open http://localhost:3001 and click **Continue with Google**: in mock mode a picker lets you
+sign in as one of the demo users (Alice, Bob or Carol) with no Google account. Each browser tab
+keeps its own user, so open a second tab to chat with yourself. Buddy replies with a mock answer.
+The mock server listens on `127.0.0.1` only (override with `HOST`).
 
 ## Running against real Firebase and Gemini
 

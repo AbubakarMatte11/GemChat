@@ -53,9 +53,34 @@ describe('mock server', () => {
     const res = await fetch(`${base}/index.html`);
     assert.equal(res.status, 200);
     assert.match(res.headers.get('content-type'), /text\/html/);
-    assert.equal(await res.text(), fs.readFileSync(index, 'utf8'));
+    const expected = fs
+      .readFileSync(index, 'utf8')
+      .replace(/https:\/\/www\.gstatic\.com\/firebasejs\/[\d.]+\//g, '/__mock__/');
+    assert.equal(await res.text(), expected);
     const root = await fetch(`${base}/`);
     assert.equal(root.status, 200);
+  });
+
+  it('points the pages at local Firebase Auth stand-ins instead of the CDN', async (t) => {
+    if (!fs.existsSync(path.join(FRONTEND_DIR, 'login.html'))) return t.skip('no frontend');
+    for (const page of ['/', '/index.html', '/login.html']) {
+      const res = await fetch(`${base}${page}`);
+      assert.equal(res.status, 200, page);
+      assert.equal(res.headers.get('cache-control'), 'no-store');
+      const html = await res.text();
+      assert.doesNotMatch(html, /gstatic\.com\/firebasejs/, page);
+      assert.match(html, /"firebase\/app": "\/__mock__\/firebase-app\.js"/, page);
+      assert.match(html, /"firebase\/auth": "\/__mock__\/firebase-auth\.js"/, page);
+    }
+    for (const file of ['firebase-app.js', 'firebase-auth.js']) {
+      const res = await fetch(`${base}/__mock__/${file}`);
+      assert.equal(res.status, 200, file);
+      assert.match(res.headers.get('content-type'), /javascript/);
+      assert.match(await res.text(), /export /);
+    }
+    const missing = await fetch(`${base}/__mock__/nope.js`);
+    assert.equal(missing.status, 404);
+    assert.match(missing.headers.get('content-type'), /json/);
   });
 
   it('seeds alice, bob and carol', async () => {

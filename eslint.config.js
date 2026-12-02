@@ -40,8 +40,8 @@ module.exports = [
     languageOptions: { sourceType: 'commonjs', globals: { ...globals.node, ...globals.browser } },
   },
   {
-    // Browser-side test doubles injected in place of the Firebase CDN modules.
-    files: ['e2e/support/**/*.js'],
+    // Browser-side stand-ins served by the mock server in place of the Firebase CDN modules.
+    files: ['backend/src/testing/browser/**/*.js'],
     languageOptions: { sourceType: 'module', globals: { ...globals.browser } },
   },
   prettier,
