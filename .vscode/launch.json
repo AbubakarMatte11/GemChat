@@ -4,23 +4,23 @@
     {
       "type": "node",
       "request": "launch",
-      "name": "Backend (mock services)",
+      "name": "GemChat demo (mock backend, opens browser)",
       "program": "${workspaceFolder}/backend/scripts/mock-server.js",
-      "cwd": "${workspaceFolder}/backend"
+      "cwd": "${workspaceFolder}/backend",
+      "preLaunchTask": "Install backend dependencies",
+      "serverReadyAction": {
+        "pattern": "listening on (https?://\\S+)",
+        "uriFormat": "%s",
+        "action": "openExternally"
+      }
     },
     {
       "type": "node",
       "request": "launch",
-      "name": "Backend (real Firebase/Gemini)",
+      "name": "Backend (real Firebase/Gemini, needs backend/.env)",
       "program": "${workspaceFolder}/backend/server.js",
-      "cwd": "${workspaceFolder}/backend"
-    },
-    {
-      "type": "chrome",
-      "request": "launch",
-      "name": "Chrome against mock server",
-      "url": "http://localhost:3001",
-      "webRoot": "${workspaceFolder}/frontend"
+      "cwd": "${workspaceFolder}/backend",
+      "preLaunchTask": "Install backend dependencies"
     }
   ]
 }

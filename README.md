@@ -32,6 +32,9 @@ npm install --prefix backend
 npm run dev:mock            # http://localhost:3001
 ```
 
+In VS Code you can instead run **GemChat demo** from Run and Debug: it installs the backend
+dependencies, starts the mock server and opens the app in your browser.
+
 Open http://localhost:3001 and click **Continue with Google**: in mock mode a picker lets you
 sign in as one of the demo users (Alice, Bob or Carol) with no Google account. Each browser tab
 keeps its own user, so open a second tab to chat with yourself. Buddy replies with a mock answer.
